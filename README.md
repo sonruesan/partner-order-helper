@@ -1,6 +1,6 @@
 # Partner Order Helper
 
-**Team:** _[team name]_
+**Team:** Raul Solo
 **Problem:** Partner ordering (problem 3)
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
