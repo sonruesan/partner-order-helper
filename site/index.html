@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-title-key="ui.food_title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food available this week | Partner Order Helper</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="ui.skip">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <span class="brand" data-i18n="ui.app_name">Partner Order Helper</span>
+    <div id="lang"></div>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1">
+  <h1 data-i18n="ui.food_title">Food available this week</h1>
+  <p class="sub" id="asof"></p>
+  <p data-i18n="ui.food_intro"></p>
+
+  <form class="no-print" role="search" onsubmit="return false">
+    <label class="field" for="q" data-i18n="ui.search">Search food</label>
+    <input type="search" id="q" autocomplete="off" data-i18n-placeholder="ui.search_hint">
+  </form>
+  <div class="no-print">
+    <p class="field" id="cat-label" style="font-weight:600;margin:.9rem 0 0" data-i18n="ui.category_filter">Type of food</p>
+    <div class="chips" id="cats" role="group" aria-labelledby="cat-label"></div>
+    <p class="field" id="st-label" style="font-weight:600;margin:.5rem 0 0" data-i18n="ui.storage_filter">How it is stored</p>
+    <div class="chips" id="stor" role="group" aria-labelledby="st-label"></div>
+  </div>
+  <p class="count" id="count" role="status" aria-live="polite"></p>
+  <div id="list"><p class="loading" data-i18n="ui.loading">Loading…</p></div>
+</main>
+<footer class="wrap"><p data-i18n="ui.call_us"></p></footer>
+<script src="assets/i18n.js"></script>
+<script src="assets/food.js"></script>
+</body>
+</html>

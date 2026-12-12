@@ -1,0 +1,14 @@
+# Secrets: never commit
+.env
+*.key
+secrets*
+# Staff-only generated files (list every partner + private link): stay on the staff PC
+staff/data.js
+staff/i18n.js
+staff/partner_links.csv
+staff/comment_suggestions.json
+staff/approved_lines.csv
+__pycache__/
+*.pyc
+# REAL Primarius exports go here and must never be committed (data/ holds only the invented sample)
+exports/

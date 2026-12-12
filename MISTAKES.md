@@ -1,0 +1,25 @@
+# Mistakes log
+
+Every agent and person working on this project reads this file before starting, and adds an entry for any mistake they make or find.
+Format: what happened · root cause · fix · prevention (the check that stops it happening again).
+
+| # | Date | What happened | Root cause | Fix | Prevention |
+|---|------|---------------|------------|-----|------------|
+| 0 | 2026-12-12 | (template) | | | |
+| 1 | 2026-12-12 | staff.js was written with a literal invisible U+FEFF (BOM) character inside a JS string (meant as the Excel CSV BOM); the provenance hook flagged it | Typed the character instead of its escape | Replaced it with the escape `"\ufeff"` | Never put invisible characters literally in source; write escapes. `grep -n $'\xef\xbb\xbf'` on JS before handing off |
+| 2 | 2026-12-12 | The browser test tool cannot open file:// pages, so staff/index.html could not be tested from disk | Tool limit | Tested staff page over http://127.0.0.1 (it does no fetch, so it behaves the same from disk) | A person should open staff/index.html by double-click once before the demo |
+| 3 | 2026-12-12 | comments.py first pass read "Milk - 8 gallons" and "Leche - 6 galones" as quantity not given (cases 1, low) | Splitting comment text on " - " cut the item word off from its number | Removed " - " from the separator regex. Commas, "/", "+", "and", "y" and "." still split | Before trusting the rules, print every distinct comment next to its parsed lines and read the whole list (no sampling) |
+| 4 | 2026-12-12 | "Leche (6 galones) si tienen" came out as a question with no line | Spanish "tienen" was a question word even inside "si tienen" (= "if you have it") | Question regex now ignores "si tienen" | Same as #1: read every distinct comment's output. Add a test whenever a conditional phrase changes the kind |
+| 5 | 2026-12-12 | DeepL machine translation renamed placeholders ({date}->{fecha}, {link}->{enlace}, {from}->{từ}), translated "cases" as legal cases (casos/trường hợp), "Pickup" as a pickup truck (Xe bán tải), "Packed" as "full" (Lleno), and used Spain Spanish (patatas, alubias, zumo) for a Texas audience | Machine translation without context of short UI strings; DeepL Free ignores context/custom instructions | Hand-corrected es/vi with Texas/Mexican Spanish and food-bank sense of "cases" (cajas/thùng) | tests/test_i18n.py fails on any placeholder mismatch; review every short label by hand after machine translation; ask a native Spanish and Vietnamese speaker at the food bank to read the pages before Monday |
+| 6 | 2026-12-12 | Two agents logged mistakes at the same time and both used row #1 | Parallel writers, no numbering rule | Renumbered rows in order | Append new rows at the BOTTOM of the table and use last number + 1; re-read the file right before writing |
+| 7 | 2026-12-12 | DeepL repeated the same errors on the 2nd batch (placeholders renamed, "cases"→casos/trường hợp, "Getting"→"Cómo"/"Bắt đầu", informal tú vs our usted) | Same root cause as row 3; relying on the tool a second time | Wrote the batch by hand from DeepL draft; formal "usted" throughout | Treat machine output as a draft only; for short UI labels write by hand; run tests/test_i18n.py after every i18n change |
+| 8 | 2026-12-12 | Code review found build.py silently used a public default link secret, joined base URL without a slash, crashed on 'N/A'/'1,200', and could show a partner another partner's truck window if a delivery sheet had a mis-keyed order number | Built for the happy path of clean sample data | Loud secret warning, join_url, tolerant number parsing, who==partner_id guard, plain STOP message on any export error; tests added | Every export-reading function gets a 'dirty input' test; run code-review agent before handoff |
+| 9 | 2026-12-12 | Real exports would have lived in data/ next to committed sample data, so a routine git push could publish raw orders | Sample and real data shared one folder | Real exports go in exports/ (git-ignored); Pages workflow deploys site/ only | Never mix sample and real data folders; deploy only an explicit public folder |
+| 10 | 2026-12-12 | Adding 3 i18n keys by json.load/json.dump rewrote all of en/es/vi.json (line endings / final newline changed), so the diff shows every line changed | Used a whole-file rewrite for a 3-line addition | Content and key order unchanged; tests pass | For small JSON additions, edit the lines in place (or match the original newline style) so diffs stay reviewable |
+
+## Standing rules learned so far
+- Read the brief's "What you can't change" before building (from the event CLAUDE.md).
+- Never read `data/answer-keys/` while building (not copied into this project on purpose).
+- Translations: every placeholder `{x}` must appear unchanged in es/vi — enforced by tests/test_i18n.py.
+- Append mistakes at the bottom of the table, numbered last + 1; re-read right before writing.
+- Export data can contradict the comment (e.g. "cancel the oats" with no oats line): flag it for a person, never guess.

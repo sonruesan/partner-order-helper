@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Staff helper | Partner Order Helper</title>
+<link rel="stylesheet" href="../site/assets/app.css">
+<link rel="stylesheet" href="staff.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap wide">
+    <span class="brand">Partner Order Helper &middot; staff (local only)</span>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#phone">Phone line</a>
+      <a href="#comments">Comment box</a>
+      <a href="#reasons">Call reasons</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap wide" tabindex="-1">
+  <p class="sub" id="asof"></p>
+  <div id="nodata" class="state" hidden role="alert">
+    <h2>No data loaded</h2>
+    <p>Run <code>python build.py</code> in the project folder, then reload this page. It reads <code>staff/data.js</code>.</p>
+  </div>
+
+  <section id="phone" aria-labelledby="phone-h">
+    <h1 id="phone-h">Phone line helper</h1>
+    <p class="sub">Type a partner ID (P-035 or 35) or an order number (SO900143).</p>
+    <form id="lookup" class="row" autocomplete="off">
+      <div class="grow">
+        <label class="field" for="who">Partner ID or order number</label>
+        <input type="text" id="who" inputmode="text" list="partner-ids">
+        <datalist id="partner-ids"></datalist>
+      </div>
+      <button class="btn" type="submit">Look up</button>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section id="comments" aria-labelledby="comments-h">
+    <h1 id="comments-h">Comment box review</h1>
+    <p class="sub">Suggested order lines read from partners' comment boxes. Nothing is added to Primarius. Tick the lines you approve, then download the CSV and enter them yourself. Low-confidence lines start unticked.</p>
+    <div class="row filters">
+      <div>
+        <label class="field" for="c-kind">Kind</label>
+        <select id="c-kind"><option value="">All kinds</option></select>
+      </div>
+      <div>
+        <label class="field" for="c-conf">Confidence</label>
+        <select id="c-conf"><option value="">Any</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+      </div>
+      <div class="grow">
+        <label class="field" for="c-q">Order, partner or words</label>
+        <input type="search" id="c-q">
+      </div>
+    </div>
+    <div class="row sticky-bar">
+      <p id="c-count" class="count" role="status" aria-live="polite"></p>
+      <button class="btn" type="button" id="c-download">Download approved lines (CSV)</button>
+    </div>
+    <div id="c-list"></div>
+  </section>
+
+  <section id="reasons" aria-labelledby="reasons-h">
+    <h1 id="reasons-h">Top call reasons</h1>
+    <p class="sub">From the partner call log (illustrative). Green bars are calls this tool can answer.</p>
+    <div id="r-list"></div>
+  </section>
+</main>
+<footer class="wrap wide"><p>Local staff page. Messages are drafts: read before sending. Phone numbers are not in the data; use your usual contact list.</p></footer>
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="staff.js"></script>
+</body>
+</html>
