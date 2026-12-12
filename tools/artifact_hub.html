@@ -6,39 +6,46 @@
 <title>Partner Order Helper</title>
 <meta name="claude:search" content="A working demo of a partner-ordering helper for a county food bank. Switch between a partner pantry's phone view of its orders, the plain-language food list, and the staff phone-line page, in English, Spanish or Vietnamese. Built at a one-day Claude Code impact lab on invented sample data.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a16);--ink:light-dark(#14211c,#e9f1ec);--green:#1f5c46;--leaf:light-dark(#e3f0e9,#17302a);--accent:#c2410c;--line:light-dark(#d5e2db,#2b443b);--muted:light-dark(#4a5a53,#a9bdb3)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#1b1a17);--card:light-dark(#fffcf4,#26241f);--ink:light-dark(#1b1a17,#f3ecdf);--bar:#1b1a17;--paper:#f6f1e7;--accent:#c2410c;--accent-hi:#fb923c;--line:light-dark(#d9cfbd,#4a453c);--muted:light-dark(#5c554a,#c9bfae);--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-header{background:var(--green);color:#fff;padding:20px 16px 0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--bar);color:var(--paper);padding:28px 16px 0;border-bottom:5px solid var(--accent)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
-.sub{margin:0 0 16px;max-width:70ch;color:#d9ece2}
-.flow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
-.flow li{background:rgba(255,255,255,.12);border-radius:8px;padding:8px 12px;flex:1 1 220px}
-.flow b{display:block;color:#ffd7c2}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav a{color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:700;min-height:44px}
-nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
-nav a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-main{padding:20px 16px 40px}
-.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}
+h1{font-family:var(--serif);font-size:clamp(36px,6.5vw,64px);line-height:.98;letter-spacing:-.035em;margin:0 0 10px;font-weight:800;max-width:16ch}
+.sub{margin:0 0 14px;max-width:62ch;color:#d9d0bf;font-size:18px}
+.flow{margin:0 0 22px;padding:10px 0 0;list-style:none;border-top:1px dashed #6d665a;max-width:90ch;font-size:15px;color:#cfc6b4}
+.flow li{margin:0 0 3px}
+.flow b{color:var(--accent-hi);margin-right:.5em}
+nav{display:inline-flex;flex-wrap:wrap;gap:0;border:2px solid #6d665a;border-bottom:0;border-radius:4px 4px 0 0;overflow:hidden}
+nav a{color:var(--paper);text-decoration:none;padding:0 20px;font-weight:700;min-height:48px;display:inline-flex;align-items:center;border-left:2px solid #6d665a}
+nav a:first-child{border-left:0}
+nav a:hover{background:#2e2c27}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:inset 0 5px 0 var(--accent)}
+nav a:focus-visible{outline:3px solid var(--accent-hi);outline-offset:-5px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{padding:22px 16px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:18px}
 label{font-weight:700;display:block;margin-bottom:4px}
-select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
-.langs{display:flex;gap:6px}
-.langs button{font:inherit;font-weight:700;min-height:44px;min-width:56px;padding:8px 12px;border-radius:8px;border:2px solid var(--green);background:var(--bg);color:var(--ink);cursor:pointer}
-.langs button[aria-pressed=true]{background:var(--green);color:#fff}
-.stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}
-.phone{border:12px solid #14211c;border-radius:36px;overflow:hidden;background:#fff;height:760px;max-height:80vh}
+select{font:inherit;font-size:17px;min-height:48px;padding:8px 10px;border:2px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink);max-width:100%}
+.langs{display:flex;gap:0}
+.langs button{font:inherit;font-weight:700;min-height:48px;min-width:56px;padding:8px 12px;border-radius:0;border:2px solid var(--ink);margin-left:-2px;background:var(--card);color:var(--ink);cursor:pointer}
+.langs button:first-child{border-radius:4px 0 0 4px;margin-left:0}.langs button:last-child{border-radius:0 4px 4px 0}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+.phone{border:12px solid #1b1a17;border-radius:36px;overflow:hidden;background:#f6f1e7;height:760px;max-height:80vh}
 .phone iframe,.full iframe{width:100%;height:100%;border:0;display:block}
-.full{border:1px solid var(--line);border-radius:12px;overflow:hidden;height:82vh;min-height:600px}
-.notes h2{font-size:22px;margin:0 0 8px}
+.full{border:2px solid var(--ink);border-radius:4px;overflow:hidden;height:82vh;min-height:600px}
+.notes h2{font-family:var(--serif);font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
 .notes ul{padding-left:20px;margin:0 0 16px}
 .notes li{margin-bottom:6px}
-.pill{display:inline-block;background:var(--leaf);border-radius:999px;padding:2px 10px;font-size:14px;font-weight:700}
-.small{color:var(--muted);font-size:14px}
+.pill{display:inline-block;font-family:var(--mono);font-variant-numeric:tabular-nums;border:1px solid var(--ink);border-radius:3px;padding:0 6px;font-size:15px;font-weight:700}
+.small{color:var(--muted);font-size:15px}
 [hidden]{display:none!important}
-@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.phone{height:640px}}
+.live{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px;align-items:start}.live .full{height:760px;max-height:80vh;min-height:0}.cap{font-weight:700;font-size:18px;margin:0 0 12px}.reset{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:8px;border:2px solid var(--accent);background:var(--bg);color:var(--ink);cursor:pointer}
+@media(max-width:860px){.live{grid-template-columns:minmax(0,1fr)}.stage{grid-template-columns:minmax(0,1fr)}.phone{height:640px}}
+@media(max-width:480px){nav{display:flex}nav a{flex:1 1 auto;justify-content:center;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -51,13 +58,22 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:2px s
 <li><b>A person decides</b>Staff read every text before sending and tick every order line. Nothing writes into Primarius</li>
 </ul>
 <nav aria-label="Views">
+<a href="#live" id="t-live">Live demo</a>
 <a href="#partner" id="t-partner">Partner's phone</a>
 <a href="#food" id="t-food">Food list</a>
 <a href="#staff" id="t-staff">Staff page</a>
 </nav>
 </div></header>
 <main><div class="wrap">
-<section id="v-partner">
+<section id="v-live">
+<p class="cap">Tap 'Ask for a change' on the phone. It lands on the staff side instantly. Nothing is sent until staff approve.</p>
+<div class="bar"><button type="button" class="reset" id="reset">Reset demo</button><span id="reset-status" class="small" role="status"></span></div>
+<div class="live">
+<div class="phone"><iframe id="f-live-p" title="Partner P-035's order page in Spanish"></iframe></div>
+<div class="full"><iframe id="f-live-s" title="Staff page, Change requests tab"></iframe></div>
+</div>
+</section>
+<section id="v-partner" hidden>
 <div class="bar">
 <div><label for="pick">Partner (sample data)</label><select id="pick"></select></div>
 <div><span id="lang-label" style="font-weight:700;display:block;margin-bottom:4px">Language</span>
@@ -69,7 +85,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:2px s
 <h2>What the partner sees</h2>
 <ul>
 <li>Every recent order with a plain status timeline.</li>
-<li>A yellow <b>What changed</b> box: items reduced, removed, short when packed, or added from their note, and why.</li>
+<li>A <b>What changed</b> box: items reduced, removed, short when packed, or added from their note, and why.</li>
 <li>The driver's real two-hour window, not the 8:30 they picked at checkout.</li>
 <li>No login, no app: an unguessable link staff text to them.</li>
 </ul>
@@ -111,10 +127,17 @@ function loadFood(){ ff.src = "food.html?lang=" + lang; }
 function setLang(l){ lang = l; document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === l))); loadPartner(); loadFood(); }
 document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.l)));
 pick.addEventListener("change", loadPartner);
-const views = ["partner","food","staff"];
-function show(){ const h = location.hash.slice(1); const v = views.includes(h) ? h : "partner";
+const views = ["live","partner","food","staff"];
+function show(){ const h = location.hash.slice(1); const v = views.includes(h) ? h : "live";
   views.forEach(x => { document.getElementById("v-" + x).hidden = x !== v; const t = document.getElementById("t-" + x); if (x === v) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current"); });
-  if (v === "staff" && !fs.src) fs.src = "staff/index.html"; }
+  if (v === "staff" && !fs.src) fs.src = "staff/index.html";
+  if (v === "live" && !fl.src) loadLive(); }
+const fl = document.getElementById("f-live-p"), fls = document.getElementById("f-live-s");
+function loadLive(){ fl.src = "order.html?k=" + encodeURIComponent(p035 ? p035[1] : pick.value) + "&lang=es"; fls.src = "staff/index.html#requests"; }
+document.getElementById("reset").addEventListener("click", () => {
+  try { localStorage.removeItem("poh_change_requests"); } catch (e) {}
+  loadLive(); document.getElementById("reset-status").textContent = "Demo reset: no change requests.";
+});
 window.addEventListener("hashchange", show);
 setLang("en"); show();
 }

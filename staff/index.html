@@ -14,7 +14,8 @@
   <div class="wrap wide">
     <span class="brand">Partner Order Helper &middot; staff (local only)</span>
     <div class="tabs" role="tablist" aria-label="Sections">
-      <button type="button" role="tab" id="tab-texts" aria-controls="panel-texts" aria-selected="true" data-tab="texts">Today's texts</button>
+      <button type="button" role="tab" id="tab-requests" aria-controls="panel-requests" aria-selected="true" data-tab="requests">Change requests <span id="cr-tabcount" class="badge" hidden></span></button>
+      <button type="button" role="tab" id="tab-texts" aria-controls="panel-texts" aria-selected="false" tabindex="-1" data-tab="texts">Today's texts</button>
       <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1" data-tab="phone">Phone line</button>
       <button type="button" role="tab" id="tab-comments" aria-controls="panel-comments" aria-selected="false" tabindex="-1" data-tab="comments">Comment box</button>
       <button type="button" role="tab" id="tab-calls" aria-controls="panel-calls" aria-selected="false" tabindex="-1" data-tab="calls">Call reasons</button>
@@ -36,7 +37,29 @@
     <p>Run <code>python build.py</code> in the project folder, then reload this page. It reads <code>staff/data.js</code>.</p>
   </div>
 
-  <section id="panel-texts" role="tabpanel" aria-labelledby="tab-texts" tabindex="-1">
+  <p id="impact" class="note" hidden></p>
+
+  <section id="panel-requests" role="tabpanel" aria-labelledby="tab-requests" tabindex="-1">
+    <h1>Change requests</h1>
+    <p class="sub">Partners ask for changes from their order page, by text. Nothing changes in Primarius and nothing is sent from here: approve or decline, copy the drafted reply, and enter approved lines yourself.</p>
+    <details class="settings" open>
+      <summary>Paste a partner's text</summary>
+      <label class="field" for="cr-paste">Partner's text message (must include the line starting with #CR)</label>
+      <textarea id="cr-paste" class="draft" rows="4" placeholder="#CR P-035 SO900473 C1001:-2 C2002:+1 C3003:x"></textarea>
+      <p class="row"><button class="btn" type="button" id="cr-decode">Decode</button></p>
+      <p id="cr-decode-status" role="status" aria-live="polite"></p>
+    </details>
+    <div class="row filters">
+      <div>
+        <label class="field" for="cr-filter">Status</label>
+        <select id="cr-filter"><option value="">All</option><option value="new">New</option><option value="approved">Approved</option><option value="declined">Declined</option></select>
+      </div>
+      <p id="cr-count" class="count" role="status" aria-live="polite"></p>
+    </div>
+    <div id="cr-list" aria-live="polite"></div>
+  </section>
+
+  <section id="panel-texts" role="tabpanel" aria-labelledby="tab-texts" tabindex="-1" hidden>
     <h1>Today's texts</h1>
     <p class="sub">Orders with changes, delivery today or later. Text each partner before the truck arrives, then tick "Sent".</p>
     <div class="queue-bar">

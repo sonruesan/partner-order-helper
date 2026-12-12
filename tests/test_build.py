@@ -93,6 +93,18 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(len(ch), 1)
         self.assertIsNone(ch[0]["to"])  # pages say "number of cases changed - ask us", never "1 -> 1"
 
+    def test_call_stats(self):
+        rows = ([{"reason": "Where is the truck?"}] * 3 + [{"reason": "Item I ordered disappeared from my order"}] * 2
+                + [{"reason": "Want to change an order already sent"}] * 4 + [{"reason": "Portal timed out / lost my cart"}]
+                + [{"reason": ""}])
+        cs = build.build_call_stats(rows)
+        self.assertEqual(cs["total"], 10)  # blank reason not counted
+        self.assertEqual(cs["answerable_by_page"], 5)
+        self.assertEqual(cs["change_requests"], 4)
+        self.assertEqual(cs["other"], 1)
+        self.assertEqual(cs["by_reason"][0], ["Want to change an order already sent", 4, "change_request"])
+        self.assertEqual(build.build_call_stats([])["total"], 0)
+
     def test_join_url_single_slash(self):
         self.assertEqual(build.join_url("https://x.github.io/repo/site", "order.html?k=a"),
                          "https://x.github.io/repo/site/order.html?k=a")

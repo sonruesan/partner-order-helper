@@ -173,6 +173,7 @@
     art.appendChild(truckBox(o));
     if (o.comment) art.appendChild(el("p", "order-meta", T("ui.your_note", { note: o.comment })));
     if (o.lines && o.lines.length) art.appendChild(linesTable(o.lines));
+    if (canChange(o)) art.appendChild(changeBlock(o));
   }
 
   function orderCard(o) {
@@ -290,6 +291,314 @@
      section("ui.past_orders", past.filter(function (o) { return !has(o); }))
     ].forEach(function (s) { if (s) c.appendChild(s); });
     c.appendChild(partnerBox());
+  }
+
+  /* ---------- Change requests by structured text (no backend; a person at the food bank approves) ---------- */
+  var CR_KEY = "poh_change_requests";
+  var CR_OPEN = ["received", "reviewed", "released"]; // not yet packed/delivered
+  var foodP = null;
+  function canChange(o) { return CR_OPEN.indexOf(o.status_key) >= 0; }
+  function crAll() {
+    try { var a = JSON.parse(localStorage.getItem(CR_KEY) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function crSave(list) { try { localStorage.setItem(CR_KEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
+  function lineNow(l) { var n = l.cases_released != null ? l.cases_released : l.cases_ordered; return n == null ? 0 : n; }
+  function loadFood() {
+    if (!foodP) {
+      foodP = fetch("data/food.json", { cache: "no-cache" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) { return (d && d.items) || []; })
+        .catch(function () { return []; });
+    }
+    return foodP;
+  }
+
+  function changeBlock(o) {
+    var box = el("div", "cr-block");
+    var mine = crAll().filter(function (r) { return r.order_no === o.order_no && r.partner_id === data.partner_id; });
+    if (mine.length) {
+      var last = mine[mine.length - 1];
+      box.appendChild(el("p", "cr-pending", T("ui.cr_pending", { ref: last.ref })));
+    }
+    var b = el("button", "btn secondary cr-ask", T("ui.cr_ask"));
+    b.type = "button";
+    b.setAttribute("data-cr-order", o.order_no);
+    b.addEventListener("click", function () { openSheet(o, b); });
+    box.appendChild(b);
+    return box;
+  }
+
+  function crCopy(text, status) {
+    function ok() { status.textContent = T("ui.cr_copied"); }
+    function fallback() {
+      var ta = el("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      (document.querySelector("dialog[open]") || document.body).appendChild(ta);
+      ta.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      ta.remove();
+      status.textContent = done ? T("ui.cr_copied") : T("ui.cr_copy_failed");
+    }
+    // The clipboard promise can hang in a sandboxed or unfocused frame (MISTAKES #11): fall back after 1.5 s.
+    if (navigator.clipboard && window.isSecureContext) {
+      var settled = false;
+      var t = setTimeout(function () { if (!settled) { settled = true; fallback(); } }, 1500);
+      try {
+        navigator.clipboard.writeText(text).then(function () { if (!settled) { settled = true; clearTimeout(t); ok(); } },
+          function () { if (!settled) { settled = true; clearTimeout(t); fallback(); } });
+      } catch (e) { settled = true; clearTimeout(t); fallback(); }
+    } else fallback();
+  }
+
+  function buildRequest(o, rows, note) {
+    var lang = I18N.lang();
+    var prev = crAll().filter(function (r) { return r.order_no === o.order_no; }).length;
+    var ref = "CR-" + o.order_no + "-" + (prev + 1);
+    var changed = rows.filter(function (r) { return r.to !== r.from; });
+    var tokens = [], human = [];
+    changed.forEach(function (r) {
+      var name = I18N.itemName(r.code, r.desc_raw);
+      if (r.to === 0 && r.from > 0) {
+        tokens.push(r.code + ":x");
+        human.push(T("msg.cr_line_remove", { item: name, from: r.from }));
+      } else {
+        var d = r.to - r.from;
+        tokens.push(r.code + ":" + (d > 0 ? "+" : "-") + Math.abs(d));
+        if (r.from === 0) human.push(T("msg.cr_line_add", { item: name, n: r.to }));
+        else human.push(T(d > 0 ? "msg.cr_line_more" : "msg.cr_line_fewer", { item: name, from: r.from, to: r.to }));
+      }
+    });
+    var msg = [T("msg.cr_request", { partner: data.partner_id, order: o.order_no, date: I18N.fmtDate(o.requested_date) })];
+    human.forEach(function (h) { msg.push("- " + h); });
+    if (note) msg.push(T("msg.cr_note", { note: note }));
+    msg.push(T("msg.cr_ref", { ref: ref }));
+    // Machine line for staff: #CR <partner> <order> <ref> L:<lang> CODE:+N | CODE:-N | CODE:x
+    msg.push("#CR " + data.partner_id + " " + o.order_no + " " + ref + " L:" + lang + " " + tokens.join(" "));
+    return {
+      ref: ref, partner_id: data.partner_id,
+      partner_name: [data.type, data.town].filter(Boolean).join(", ") || null,
+      order_no: o.order_no, delivery_date: o.requested_date, status_at_request: o.status_key,
+      lines: changed.map(function (r) { return { code: r.code, name: r.desc_raw || null, from: r.from, to: r.to }; }),
+      note: note || "", lang: lang, created: new Date().toISOString(), status: "new", source: "partner_page",
+      text: msg.join("\n")
+    };
+  }
+
+  function openSheet(o, opener) {
+    var rows = (o.lines || []).map(function (l) {
+      var n = lineNow(l);
+      return { code: l.code, desc_raw: l.desc_raw, from: n, to: n };
+    });
+    var dlg = el("dialog", "cr-sheet");
+    dlg.setAttribute("aria-labelledby", "cr-h");
+    var form = el("form", "cr-form");
+    form.method = "dialog";
+    var head = el("div", "cr-head");
+    var h = el("h2", null, T("ui.cr_ask")); h.id = "cr-h";
+    head.appendChild(h);
+    var x = el("button", "cr-x", "×");
+    x.type = "button"; x.setAttribute("aria-label", T("ui.cr_close"));
+    head.appendChild(x);
+    form.appendChild(head);
+    form.appendChild(el("p", "order-meta", T("ui.cr_order_line", { no: o.order_no, date: I18N.fmtDate(o.requested_date) })));
+    form.appendChild(el("p", "cr-intro", T("ui.cr_intro")));
+    var list = el("ul", "cr-lines");
+    form.appendChild(list);
+
+    function drawLines() {
+      list.innerHTML = "";
+      rows.forEach(function (r, i) {
+        var name = I18N.itemName(r.code, r.desc_raw);
+        var li = el("li", "cr-line" + (r.to === 0 && r.from > 0 ? " cr-gone" : ""));
+        var info = el("div", "cr-info");
+        info.appendChild(el("strong", null, name));
+        var sub = r.from > 0 ? T("ui.cr_was", { n: r.from }) : T("ui.tag_added");
+        info.appendChild(el("span", "code", r.code + " · " + sub));
+        li.appendChild(info);
+        if (r.to === 0 && r.from > 0) {
+          li.appendChild(el("span", "cr-count", T("ui.cr_will_remove")));
+          var u = el("button", "btn secondary cr-small", T("ui.cr_undo"));
+          u.type = "button";
+          u.addEventListener("click", function () { r.to = r.from; drawLines(); focusLine(i, ".cr-minus"); });
+          li.appendChild(u);
+        } else {
+          var step = el("div", "cr-step");
+          var minus = el("button", "cr-btn cr-minus", "−");
+          minus.type = "button"; minus.setAttribute("aria-label", T("ui.cr_fewer", { item: name }));
+          minus.disabled = r.to <= 0;
+          var count = el("output", "cr-count", T(r.to === 1 ? "ui.cr_case_one" : "ui.cr_cases", { n: r.to }));
+          count.setAttribute("aria-live", "polite");
+          var plus = el("button", "cr-btn cr-plus", "+");
+          plus.type = "button"; plus.setAttribute("aria-label", T("ui.cr_more", { item: name }));
+          if (r.limit != null && r.to >= r.limit) plus.disabled = true;
+          minus.addEventListener("click", function () {
+            r.to = Math.max(0, r.to - 1);
+            if (r.to === 0 && r.from === 0) { rows.splice(i, 1); drawLines(); var a = form.querySelector(".cr-search"); if (a) a.focus(); return; }
+            drawLines(); focusLine(i, r.to === 0 ? ".cr-small" : ".cr-minus");
+          });
+          plus.addEventListener("click", function () { r.to += 1; drawLines(); focusLine(i, ".cr-plus"); });
+          step.appendChild(minus); step.appendChild(count); step.appendChild(plus);
+          li.appendChild(step);
+          if (r.from > 0) {
+            var rm = el("button", "btn secondary cr-small", T("ui.cr_remove"));
+            rm.type = "button";
+            rm.addEventListener("click", function () { r.to = 0; drawLines(); focusLine(i, ".cr-small"); });
+            li.appendChild(rm);
+          }
+        }
+        list.appendChild(li);
+      });
+    }
+    function focusLine(i, sel) {
+      var li = list.children[i];
+      var b = li && (li.querySelector(sel + ":not([disabled])") || li.querySelector("button:not([disabled])"));
+      if (b) b.focus();
+    }
+
+    // Add an item: search over the food list
+    var addBox = el("div", "cr-add");
+    var lab = el("label", "field", T("ui.cr_add"));
+    lab.setAttribute("for", "cr-q");
+    addBox.appendChild(lab);
+    var q = el("input", "cr-search");
+    q.type = "search"; q.id = "cr-q"; q.autocomplete = "off";
+    q.setAttribute("placeholder", T("ui.cr_search"));
+    addBox.appendChild(q);
+    var res = el("ul", "cr-results");
+    res.setAttribute("aria-live", "polite");
+    addBox.appendChild(res);
+    form.appendChild(addBox);
+    var food = [];
+    loadFood().then(function (f) { food = f; });
+    function search() {
+      res.innerHTML = "";
+      var s = q.value.trim().toLowerCase();
+      if (s.length < 2) return;
+      var have = {};
+      rows.forEach(function (r) { have[r.code] = 1; });
+      var hits = food.filter(function (it) {
+        if (have[it.code]) return false;
+        var n = (I18N.itemName(it.code, it.desc_raw) + " " + (it.desc_raw || "") + " " + it.code).toLowerCase();
+        return n.indexOf(s) >= 0;
+      }).slice(0, 6);
+      if (!hits.length) { res.appendChild(el("li", "muted", T("ui.cr_no_match"))); return; }
+      hits.forEach(function (it) {
+        var li = el("li", "cr-hit");
+        var name = I18N.itemName(it.code, it.desc_raw);
+        var info = el("div", "cr-info");
+        info.appendChild(el("strong", null, name));
+        var bits = [];
+        var out = it.cases_available != null && it.cases_available <= 0;
+        bits.push(out ? T("ui.cr_out") : it.cases_available != null ? T("ui.cr_avail", { n: it.cases_available }) : "");
+        if (it.limit != null) bits.push(T("ui.cr_limit", { n: it.limit }));
+        info.appendChild(el("span", "code", bits.filter(Boolean).join(" · ")));
+        li.appendChild(info);
+        var add = el("button", "btn secondary cr-small", "+");
+        add.type = "button";
+        add.setAttribute("aria-label", T("ui.cr_add_item", { item: name }));
+        add.disabled = out;
+        add.addEventListener("click", function () {
+          var lim = it.limit;
+          if (it.cases_available != null) lim = lim == null ? it.cases_available : Math.min(lim, it.cases_available);
+          rows.push({ code: it.code, desc_raw: it.desc_raw, from: 0, to: 1, limit: lim });
+          q.value = ""; res.innerHTML = "";
+          drawLines(); focusLine(rows.length - 1, ".cr-plus");
+        });
+        li.appendChild(add);
+        res.appendChild(li);
+      });
+    }
+    q.addEventListener("input", search);
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+
+    var nl = el("label", "field", T("ui.cr_note"));
+    nl.setAttribute("for", "cr-note");
+    form.appendChild(nl);
+    var note = el("textarea", "cr-note");
+    note.id = "cr-note"; note.rows = 2; note.maxLength = 200;
+    form.appendChild(note);
+    var err = el("p", "cr-err");
+    err.setAttribute("role", "alert");
+    form.appendChild(err);
+    var send = el("button", "btn cr-send", T("ui.cr_send"));
+    send.type = "button";
+    form.appendChild(send);
+    dlg.appendChild(form);
+
+    function close() { if (dlg.open) dlg.close(); }
+    x.addEventListener("click", close);
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); }); // tap the backdrop
+    dlg.addEventListener("close", function () {
+      dlg.remove();
+      document.removeEventListener("keydown", trap, true);
+      if (sent) renderAll();
+      var again = document.querySelector('[data-cr-order="' + o.order_no + '"]') || opener;
+      if (again && again.focus) again.focus();
+    });
+    // Focus trap (showModal already makes the page behind inert; this keeps Tab cycling inside).
+    function trap(e) {
+      if (e.key !== "Tab" || !dlg.open) return;
+      var f = [].filter.call(dlg.querySelectorAll("button,input,textarea,a[href],select"), function (n) { return !n.disabled && n.offsetParent !== null; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+    document.addEventListener("keydown", trap, true);
+
+    var sent = false;
+    send.addEventListener("click", function () {
+      if (!rows.some(function (r) { return r.to !== r.from; })) { err.textContent = T("ui.cr_nothing"); return; }
+      var req = buildRequest(o, rows, note.value.trim().slice(0, 200));
+      var all = crAll(); all.push(req); crSave(all);
+      sent = true;
+      showSent(form, req, close);
+    });
+
+    drawLines();
+    document.body.appendChild(dlg);
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    var first = form.querySelector(".cr-btn,.cr-small");
+    if (first) first.focus();
+  }
+
+  function showSent(form, req, close) {
+    form.innerHTML = "";
+    var h = el("h2", "cr-ok", T("ui.cr_sent_title"));
+    h.id = "cr-h"; h.tabIndex = -1;
+    form.appendChild(h);
+    form.appendChild(el("p", "cr-ref", T("ui.cr_ref", { ref: req.ref })));
+    var lab = el("label", "field", T("ui.cr_message"));
+    lab.setAttribute("for", "cr-msg");
+    form.appendChild(lab);
+    var ta = el("textarea", "cr-msg");
+    ta.id = "cr-msg"; ta.readOnly = true; ta.rows = 7; ta.value = req.text;
+    form.appendChild(ta);
+    var phone = String((cfg && cfg.partner_line_phone) || "").replace(/[^0-9+]/g, "");
+    var actions = el("div", "cr-actions");
+    if (phone.length >= 3) {
+      var a = el("a", "btn", T("ui.cr_text_us"));
+      a.href = "sms:" + phone + "?&body=" + encodeURIComponent(req.text);
+      actions.appendChild(a);
+    } else {
+      form.appendChild(el("p", "muted", T("ui.cr_no_phone")));
+    }
+    var cp = el("button", "btn secondary", T("ui.cr_copy"));
+    cp.type = "button";
+    actions.appendChild(cp);
+    var done = el("button", "btn secondary", T("ui.cr_done"));
+    done.type = "button";
+    done.addEventListener("click", close);
+    actions.appendChild(done);
+    form.appendChild(actions);
+    var st = el("p", "cr-status");
+    st.setAttribute("role", "status");
+    form.appendChild(st);
+    cp.addEventListener("click", function () { crCopy(req.text, st); });
+    h.focus();
   }
 
   var cfg = {};
