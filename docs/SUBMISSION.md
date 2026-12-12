@@ -5,8 +5,8 @@
 **Team name:** _[fill in]_
 **Team members:** _[full names]_
 **Problem:** 3. Partner ordering
-**Project link:** _[public GitHub repo URL]_
-**Live link:** _[GitHub Pages URL]/index.html_
+**Project link:** https://claude.ai/artifact/HWGqU3cWma2gg9ohDHGvt9 (Claude artifact, shared to the organization)
+**Live link:** https://claude.ai/artifact/HWGqU3cWma2gg9ohDHGvt9
 
 **What it does:**
 Partner Order Helper sits beside Primarius and reads only its CSV exports. It gives every partner pantry a private, no-login page in English, Spanish or Vietnamese. The page shows what changed in their order (reduced, removed, short, added from their note) and why, plus the driver's real 2-hour window instead of the 8:30 they picked. Partners also get a food list a volunteer can read ("Milk, gallon jugs", not "D2001 MILK 1 GAL ASST"). The Programs Facilitator gets a staff page with a phone-line lookup by partner or order and draft texts in EN/ES/VI to read and copy. Comment-box notes such as "Leche 6 galones, gracias" become suggested order lines with limit and stock warnings. Staff tick the lines and hand the warehouse one CSV instead of retyping notes. Claude Code built it with an orchestrator and subagents (data pipeline, parser, frontend, code review, fixes). At runtime, Claude (claude-haiku-5-5) reads the comment-box notes the rules can't. It gets only the note text and the item list, never partner IDs, and every Claude line is checked against real item codes and never pre-ticked.

@@ -77,7 +77,7 @@
       ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand("copy"); done(); } catch (e) { alert("Copy failed. Select the text and press Ctrl+C."); }
+      try { document.execCommand("copy"); done(); } catch (e) { var m = btn.parentNode.querySelector(".copied") || el("span", "copied"); m.textContent = "Copy failed - select the text and press Ctrl+C"; btn.after(m); }
       ta.remove();
     }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
@@ -441,7 +441,7 @@
     if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; // spreadsheet formula guard
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
-  $("c-download").addEventListener("click", function () {
+  function approvedCsv() {
     var now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     var rows = [["order_no", "partner_id", "item_code", "description", "cases", "source_comment", "approved_at"]];
     S.forEach(function (s, i) {
@@ -450,16 +450,30 @@
         rows.push([s.order_no, s.partner_id, l.item_code, (food[l.item_code] || {}).desc_raw || "", l.cases, s.comment, now]);
       });
     });
-    if (rows.length === 1) { alert("No lines are ticked. Tick the lines you approve first."); return; }
-    var csv = rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
-    var blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
-    var a = el("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "approved_lines.csv";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    $("c-count").textContent = "Downloaded approved_lines.csv with " + (rows.length - 1) + " lines. Save it in the staff folder.";
+    return { n: rows.length - 1, csv: rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n" };
+  }
+  $("c-download").addEventListener("click", function () {
+    var out = approvedCsv();
+    if (!out.n) { $("c-count").textContent = "No lines are ticked. Tick the lines you approve first."; return; }
+    try {
+      var blob = new Blob(["\ufeff" + out.csv], { type: "text/csv;charset=utf-8" });
+      var a = el("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "approved_lines.csv";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      $("c-count").textContent = "Downloaded approved_lines.csv with " + out.n + " lines. If no file appeared, use Copy CSV and paste into Excel.";
+    } catch (e) {
+      $("c-count").textContent = "Download is blocked here. Use Copy CSV and paste into Excel.";
+    }
+  });
+  var cCopy = $("c-copy");
+  if (cCopy) cCopy.addEventListener("click", function () {
+    var out = approvedCsv();
+    if (!out.n) { $("c-count").textContent = "No lines are ticked. Tick the lines you approve first."; return; }
+    copyText(out.csv, cCopy);
+    $("c-count").textContent = out.n + " approved lines copied. Paste into Excel or an email to the warehouse.";
   });
   renderComments();
 
