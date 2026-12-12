@@ -5,7 +5,7 @@
 **Team name:** _[your name or "Solo"]_
 **Team members:** _[your full name]_ (solo)
 **Problem:** 3. Partner ordering
-**Project link:** https://claude.ai/artifact/HWGqU3cWma2gg9ohDHGvt9 (Claude artifact, shared to the organization)
+**Project link:** https://github.com/sonruesan/partner-order-helper (public repo)
 **Live link:** https://claude.ai/artifact/HWGqU3cWma2gg9ohDHGvt9
 
 **What it does:**
