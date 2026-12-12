@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner Order Helper</title>
+<meta name="claude:search" content="A working demo of a partner-ordering helper for a county food bank. Switch between a partner pantry's phone view of its orders, the plain-language food list, and the staff phone-line page, in English, Spanish or Vietnamese. Built at a one-day Claude Code impact lab on invented sample data.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a16);--ink:light-dark(#14211c,#e9f1ec);--green:#1f5c46;--leaf:light-dark(#e3f0e9,#17302a);--accent:#c2410c;--line:light-dark(#d5e2db,#2b443b);--muted:light-dark(#4a5a53,#a9bdb3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{background:var(--green);color:#fff;padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{margin:0 0 16px;max-width:70ch;color:#d9ece2}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.flow li{background:rgba(255,255,255,.12);border-radius:8px;padding:8px 12px;flex:1 1 220px}
+.flow b{display:block;color:#ffd7c2}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:700;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{padding:20px 16px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}
+label{font-weight:700;display:block;margin-bottom:4px}
+select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}
+.langs{display:flex;gap:6px}
+.langs button{font:inherit;font-weight:700;min-height:44px;min-width:56px;padding:8px 12px;border-radius:8px;border:2px solid var(--green);background:var(--bg);color:var(--ink);cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--green);color:#fff}
+.stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}
+.phone{border:12px solid #14211c;border-radius:36px;overflow:hidden;background:#fff;height:760px;max-height:80vh}
+.phone iframe,.full iframe{width:100%;height:100%;border:0;display:block}
+.full{border:1px solid var(--line);border-radius:12px;overflow:hidden;height:82vh;min-height:600px}
+.notes h2{font-size:22px;margin:0 0 8px}
+.notes ul{padding-left:20px;margin:0 0 16px}
+.notes li{margin-bottom:6px}
+.pill{display:inline-block;background:var(--leaf);border-radius:999px;padding:2px 10px;font-size:14px;font-weight:700}
+.small{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.phone{height:640px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Partner Order Helper</h1>
+<p class="sub">Partner pantries see what changed in their order and when the truck really comes, in English, Spanish or Vietnamese, before the truck arrives. Staff answer the phone line faster and stop retyping comment-box notes.</p>
+<ul class="flow">
+<li><b>In</b>Primarius portal exports: food list, orders, order lines, plus delivery sheets</li>
+<li><b>Out</b>A private no-login page per partner, a readable food list, draft texts, suggested order lines</li>
+<li><b>A person decides</b>Staff read every text before sending and tick every order line. Nothing writes into Primarius</li>
+</ul>
+<nav aria-label="Views">
+<a href="#partner" id="t-partner">Partner's phone</a>
+<a href="#food" id="t-food">Food list</a>
+<a href="#staff" id="t-staff">Staff page</a>
+</nav>
+</div></header>
+<main><div class="wrap">
+<section id="v-partner">
+<div class="bar">
+<div><label for="pick">Partner (sample data)</label><select id="pick"></select></div>
+<div><span id="lang-label" style="font-weight:700;display:block;margin-bottom:4px">Language</span>
+<div class="langs" role="group" aria-labelledby="lang-label"><button data-l="en">EN</button><button data-l="es">ES</button><button data-l="vi">VI</button></div></div>
+</div>
+<div class="stage">
+<div class="phone"><iframe id="f-partner" title="Partner's My orders page"></iframe></div>
+<div class="notes">
+<h2>What the partner sees</h2>
+<ul>
+<li>Every recent order with a plain status timeline.</li>
+<li>A yellow <b>What changed</b> box: items reduced, removed, short when packed, or added from their note, and why.</li>
+<li>The driver's real two-hour window, not the 8:30 they picked at checkout.</li>
+<li>No login, no app: an unguessable link staff text to them.</li>
+</ul>
+<h2>Try</h2>
+<ul>
+<li>Partners at the top of the list have changes. <span class="pill">P-035</span> shows an order with lines added from its comment box.</li>
+<li>Switch to <b>ES</b> or <b>VI</b>: the whole page changes language, item names included.</li>
+</ul>
+<p class="small">All partners, orders and stores are the food bank's invented sample data, exported Friday Dec 11, 2026. Spanish and Vietnamese still need a native speaker's review.</p>
+</div>
+</div>
+</section>
+<section id="v-food" hidden>
+<div class="bar"><div><span id="lang-label2" style="font-weight:700;display:block;margin-bottom:4px">Language</span>
+<div class="langs" role="group" aria-labelledby="lang-label2"><button data-l="en">EN</button><button data-l="es">ES</button><button data-l="vi">VI</button></div></div></div>
+<div class="stage">
+<div class="phone"><iframe id="f-food" title="Food available this week"></iframe></div>
+<div class="notes"><h2>Food a volunteer can read</h2><ul>
+<li>"MILK 1 GAL ASST" becomes "Milk, gallon jugs" / "Leche, botellas de un galón" / "Sữa, chai 1 gallon".</li>
+<li>Shows Free or price per case, the limit per agency, and items that are almost gone.</li>
+<li>Search, food type and storage filters. Partners still order on the portal as usual.</li></ul></div>
+</div>
+</section>
+<section id="v-staff" hidden>
+<p class="small">The Programs Facilitator's page. In real use it stays on the staff PC and is never published. Look up a partner or order, draft a text in EN/ES/VI, and review comment-box suggestions.</p>
+<div class="full"><iframe id="f-staff" title="Staff phone-line helper"></iframe></div>
+</section>
+</div></main>
+<script>
+{
+const P = __P__;
+const pick = document.getElementById("pick");
+pick.innerHTML = P.map(r => `<option value="${r[1]}">${r[0]} · ${r[2]}, ${r[3]} · ${r[4]} orders${r[5] ? " · " + r[5] + " changes" : ""}</option>`).join("");
+const p035 = P.find(r => r[0] === "P-035"); if (p035) pick.value = p035[1];
+let lang = "en";
+const fp = document.getElementById("f-partner"), ff = document.getElementById("f-food"), fs = document.getElementById("f-staff");
+function loadPartner(){ fp.src = "order.html?k=" + encodeURIComponent(pick.value) + "&lang=" + lang; }
+function loadFood(){ ff.src = "food.html?lang=" + lang; }
+function setLang(l){ lang = l; document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === l))); loadPartner(); loadFood(); }
+document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.l)));
+pick.addEventListener("change", loadPartner);
+const views = ["partner","food","staff"];
+function show(){ const h = location.hash.slice(1); const v = views.includes(h) ? h : "partner";
+  views.forEach(x => { document.getElementById("v-" + x).hidden = x !== v; const t = document.getElementById("t-" + x); if (x === v) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current"); });
+  if (v === "staff" && !fs.src) fs.src = "staff/index.html"; }
+window.addEventListener("hashchange", show);
+setLang("en"); show();
+}
+</script>
+</body>
+</html>

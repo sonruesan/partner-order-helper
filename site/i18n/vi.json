@@ -160,5 +160,22 @@
  "getsfood.pickup_at_mcfb_dock": "Tự đến lấy tại bến hàng của ngân hàng thực phẩm",
  "msg.window_day": "Vào {day}, tài xế dự kiến đến trong khoảng {start} đến {end}.",
  "ui.cases_changed_unknown": "Số thùng đã thay đổi — xin hỏi chúng tôi",
- "ui.step_done": "(đã xong)"
+ "ui.step_done": "(đã xong)",
+ "ui.next_order": "Đơn hàng sắp tới của quý vị",
+ "ui.time_not_set": "Chưa có giờ",
+ "ui.n_changed": "{n} món đã thay đổi",
+ "ui.changed_orders": "Đơn hàng có thay đổi",
+ "ui.other_upcoming": "Các đơn hàng sắp tới khác",
+ "ui.past_orders": "Các đơn hàng trước",
+ "ui.no_changes_yet": "chưa có thay đổi",
+ "ui.step_of": "Bước {n} trên {total}: {label}",
+ "ui.nav_food": "Danh sách thực phẩm",
+ "ui.call_button": "Gọi đường dây hỗ trợ đối tác",
+ "ui.only_free": "Miễn phí",
+ "ui.only_low": "Gần hết rồi",
+ "ui.quick_filters": "Chỉ hiện",
+ "ui.tag_removed": "Đã bỏ",
+ "ui.tag_less": "Ít hơn",
+ "ui.tag_added": "Đã thêm",
+ "ui.tag_check": "Chờ xác nhận"
 }

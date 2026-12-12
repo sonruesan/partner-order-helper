@@ -153,12 +153,74 @@
     return t("ui.packing_raw", { packing: raw });
   }
 
+  /* "07:00","09:00" -> "7:00 – 9:00 AM" (localized range; falls back to "start–end"). */
+  function fmtTimeRange(a, b) {
+    var ma = /^(\d{1,2}):(\d{2})/.exec(a || ""), mb = /^(\d{1,2}):(\d{2})/.exec(b || "");
+    if (!ma) return a || "";
+    if (!mb) return fmtTime(a);
+    try {
+      var f = new Intl.DateTimeFormat(locale(), { hour: "numeric", minute: "2-digit" });
+      if (f.formatRange) return f.formatRange(new Date(2000, 0, 1, +ma[1], +ma[2]), new Date(2000, 0, 1, +mb[1], +mb[2]));
+    } catch (e) { /* fall through */ }
+    return fmtTime(a) + "–" + fmtTime(b);
+  }
+
+  /* Optional site config (partner line phone). Fails silently to {}. */
+  var configP = null;
+  function config() {
+    if (!configP) {
+      configP = fetch("config.json", { cache: "no-cache" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (c) { return c && typeof c === "object" ? c : {}; })
+        .catch(function () { return {}; });
+    }
+    return configP;
+  }
+
+  /* Fill a host element with the "call us" block: big tel: button when a phone is configured, else plain text. */
+  function renderCall(host, cfg) {
+    if (!host) return;
+    host.innerHTML = "";
+    var phone = String((cfg && cfg.partner_line_phone) || "").trim();
+    var dial = phone.replace(/[^0-9+]/g, "");
+    if (dial.length >= 3) {
+      var a = document.createElement("a");
+      a.className = "btn call";
+      a.href = "tel:" + dial;
+      var s1 = document.createElement("span");
+      s1.textContent = t("ui.call_button");
+      var s2 = document.createElement("span");
+      s2.className = "call-num";
+      s2.textContent = phone;
+      a.appendChild(s1); a.appendChild(s2);
+      host.appendChild(a);
+      var label = String((cfg && cfg.partner_line_label) || "").trim();
+      if (label) { var p = document.createElement("p"); p.className = "call-label"; p.textContent = label; host.appendChild(p); }
+    } else {
+      var q = document.createElement("p");
+      q.textContent = t("ui.call_us");
+      host.appendChild(q);
+    }
+  }
+
+  /* Last opened order token (kept only in this browser's localStorage). */
+  var TOKEN_RE = /^[a-f0-9]{16}$/;
+  function rememberToken(k) {
+    if (!TOKEN_RE.test(k || "")) return;
+    try { localStorage.setItem("last_k", k); } catch (e) { /* ignore */ }
+  }
+  function rememberedToken() {
+    try { var k = localStorage.getItem("last_k"); return TOKEN_RE.test(k || "") ? k : null; }
+    catch (e) { return null; }
+  }
+
   function init() {
     buildToggle();
     return setLang(pickLang());
   }
 
   window.I18N = {
+    fmtTimeRange: fmtTimeRange, config: config, renderCall: renderCall, rememberToken: rememberToken, rememberedToken: rememberedToken,
     init: init, t: t, has: has, itemName: itemName, packing: packing, setLang: setLang, fmtDate: fmtDate, fmtTime: fmtTime, fmtMoney: fmtMoney,
     onChange: function (fn) { listeners.push(fn); },
     lang: function () { return current; }, locale: locale, params: params

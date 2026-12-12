@@ -175,11 +175,16 @@ def compute_changes(lines):
         if rk not in CHANGE_RESULTS:
             continue
         to = ln["cases_picked"] if ln["cases_picked"] is not None else ln["cases_released"]
+        frm = None if rk == "added" else ln["cases_ordered"]
+        # Export says "reduced"/"short" but the case count did not drop (e.g. 1 -> 1): the change is
+        # inside the case or unknown. Never tell a partner "1 -> 1 cases"; to=None makes the pages say "ask us".
+        if rk in ("reduced", "short") and frm is not None and to is not None and to >= frm:
+            to = None
         changes.append({
             "code": ln["code"],
             "desc_raw": ln["desc_raw"],
             "result_key": rk,
-            "from": None if rk == "added" else ln["cases_ordered"],
+            "from": frm,
             "to": to,
             "reason_key": ln["reason_key"],
         })
@@ -443,7 +448,7 @@ def main(argv=None):
     data_dir = a.data or default_data_dir()
     if a.as_of:
         AS_OF = a.as_of
-    elif data_dir != "data":
+    elif os.path.basename(os.path.normpath(data_dir)) != "data":  # real exports: today; sample data/: its export date
         import datetime
         AS_OF = datetime.date.today().isoformat()
     secret = os.environ.get("PARTNER_LINK_SECRET")

@@ -86,6 +86,13 @@ class HardeningTests(unittest.TestCase):
         self.assertIsNone(build.to_int(None))
         self.assertEqual(build.to_float("$7.25"), 7.25)
 
+    def test_reduced_without_drop_is_unknown(self):
+        line = {"code": "G7080", "desc_raw": "FLOUR AP 5#", "cases_ordered": 1, "cases_released": 1,
+                "cases_picked": 1, "result_key": "reduced", "reason_key": "not_enough"}
+        ch = build.compute_changes([line])
+        self.assertEqual(len(ch), 1)
+        self.assertIsNone(ch[0]["to"])  # pages say "number of cases changed - ask us", never "1 -> 1"
+
     def test_join_url_single_slash(self):
         self.assertEqual(build.join_url("https://x.github.io/repo/site", "order.html?k=a"),
                          "https://x.github.io/repo/site/order.html?k=a")

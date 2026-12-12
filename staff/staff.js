@@ -80,8 +80,15 @@
       try { document.execCommand("copy"); done(); } catch (e) { var m = btn.parentNode.querySelector(".copied") || el("span", "copied"); m.textContent = "Copy failed - select the text and press Ctrl+C"; btn.after(m); }
       ta.remove();
     }
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
-    else fallback();
+    // The clipboard promise can hang (unfocused page, sandboxed iframe): fall back after 1.5 s.
+    if (navigator.clipboard && window.isSecureContext) {
+      var settled = false;
+      var t = setTimeout(function () { if (!settled) { settled = true; fallback(); } }, 1500);
+      try {
+        navigator.clipboard.writeText(text).then(function () { if (!settled) { settled = true; clearTimeout(t); done(); } },
+          function () { if (!settled) { settled = true; clearTimeout(t); fallback(); } });
+      } catch (e) { settled = true; clearTimeout(t); fallback(); }
+    } else fallback();
   }
 
   /* ---------- public site address (for full partner links) ---------- */
@@ -97,7 +104,37 @@
     if (!p.link || !b) return "";
     return b.replace(/\/+$/, "") + "/" + p.link.replace(/^\/+/, "");
   }
-  var NO_BASE_WARN = "Set the public site address first (box below). Until then the draft has no link to the partner's page.";
+  var NO_BASE_NOTE = "No site address set: this text has no link. Add it under Settings at the top.";
+
+  /* ---------- localStorage (wrapped: may be blocked in a sandbox) ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  /* ---------- change rows (shared by Today's texts and Phone line) ---------- */
+  var CHANGE_ICON = { removed: ["\u2212", "Removed"], reduced: ["\u2193", "Fewer"], "short": ["\u2193", "Fewer"], added: ["+", "Added"], placeholder: ["?", "Check"] };
+  function changeRows(o, compact) {
+    var ul = el("ul", "chg-list" + (compact ? " compact" : ""));
+    (o.changes || []).forEach(function (c) {
+      var ic = CHANGE_ICON[c.result_key] || ["\u2022", "Changed"];
+      var li = el("li", "chg chg-" + (c.result_key || "x"));
+      var icon = el("span", "chg-ico", ic[0]);
+      icon.setAttribute("aria-hidden", "true");
+      li.appendChild(icon);
+      li.appendChild(el("span", "chg-kind", ic[1] + ":"));
+      li.appendChild(el("strong", "chg-item", " " + itemName("en", c.code, c.desc_raw)));
+      var amt = c.to == null ? "cases not in export, check Primarius" : c.from == null ? "+" + c.to + " cases" : c.from + " \u2192 " + c.to + " cases";
+      li.appendChild(el("span", "chg-amt", " " + amt));
+      var why = (c.result_key === "short" ? "short at packing" : "") + (c.reason_key ? (c.result_key === "short" ? ", " : "") + tl("en", "reason." + c.reason_key) : "");
+      if (why) li.appendChild(el("span", "chg-why", " (" + why + ")"));
+      if (!compact) li.appendChild(el("span", "code", " " + c.code));
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  function windowText(o) {
+    if (!(o.window && o.window.window)) return "";
+    return o.window.window.replace("-", " to ") + (o.window.date && o.window.date !== o.requested_date ? " on " + fmtDate(o.window.date, "en") : "");
+  }
 
   /* ---------- phone line lookup ---------- */
   var byId = {}, byOrder = {};
@@ -121,6 +158,30 @@
 
   var draftState = { lang: "en", orderNo: null, partner: null };
 
+  /* Remembered text language per partner. */
+  function partnerLang(p) { var l = p && lsGet("lang:" + p.partner_id); return LANG_NAMES[l] ? l : "en"; }
+  function setPartnerLang(p, l) { if (p) lsSet("lang:" + p.partner_id, l); }
+
+  /* Phone line order groups: 0 = has changes, 1 = upcoming, 2 = past. */
+  function orderGroup(o) { return o.changes && o.changes.length ? 0 : (o.requested_date || "") >= D.as_of ? 1 : 2; }
+  function sortPhoneOrders(list) {
+    return list.slice().sort(function (a, b) {
+      var ga = orderGroup(a), gb = orderGroup(b);
+      if (ga !== gb) return ga - gb;
+      var da = a.requested_date || "", db = b.requested_date || "";
+      if (ga === 2) return da < db ? 1 : da > db ? -1 : 0; // past: newest first
+      var ua = da >= D.as_of, ub = db >= D.as_of;           // changed: upcoming before past
+      if (ua !== ub) return ua ? -1 : 1;
+      return ua ? (da < db ? -1 : da > db ? 1 : 0) : (da < db ? 1 : da > db ? -1 : 0);
+    });
+  }
+  function openLookup(q) {
+    $("who").value = q;
+    var hit = findQuery(q);
+    if (hit) hit.fresh = true;
+    renderResult(hit, String(q || "").trim());
+  }
+
   function changeText(c, lang) {
     var name = itemName(lang, c.code, c.desc_raw);
     var ch = c.to == null
@@ -132,11 +193,12 @@
     return ch;
   }
 
-  function buildDraft() {
-    var p = draftState.partner, lang = draftState.lang;
+  function buildDraft() { return buildDraftFor(draftState.partner, draftState.orderNo, draftState.lang); }
+  /* One draft builder for the phone line and Today's texts, so both send the same words. */
+  function buildDraftFor(p, orderNo, lang) {
     missingKeys = [];
     if (!p) return "";
-    var o = (p.orders || []).filter(function (x) { return x.order_no === draftState.orderNo; })[0];
+    var o = (p.orders || []).filter(function (x) { return x.order_no === orderNo; })[0];
     var out = [tl(lang, "msg.greeting")];
     if (o) {
       var date = fmtDate(o.requested_date, lang);
@@ -177,10 +239,13 @@
       return;
     }
     var p = hit.p;
+    if (draftState.partner !== p) draftState.lang = partnerLang(p);
     draftState.partner = p;
-    var orders = p.orders || [];
-    var firstChanged = orders.filter(function (o) { return o.changes && o.changes.length; })[0];
-    draftState.orderNo = hit.o ? hit.o.order_no : (firstChanged || orders[0] || {}).order_no || null;
+    var orders = sortPhoneOrders(p.orders || []);
+    if (!draftState.orderNo || !orders.some(function (o) { return o.order_no === draftState.orderNo; }) || hit.fresh) {
+      draftState.orderNo = hit.o ? hit.o.order_no : (orders[0] || {}).order_no || null;
+      hit.fresh = false;
+    }
 
     // summary
     var sum = el("div", "panel");
@@ -201,54 +266,39 @@
     cb.disabled = !link;
     cb.addEventListener("click", function () { var l = fullLink(p); if (l) copyText(l, cb); });
     lb.appendChild(cb);
-    sum.appendChild(lb);
     if (p.link && !link) {
-      var nb = el("p", "warn", NO_BASE_WARN);
-      nb.setAttribute("role", "alert");
-      sum.appendChild(nb);
+      var nb = el("span", "inline-note", "Set the site address in ");
+      var sl = el("a", null, "Settings");
+      sl.href = "#settings";
+      sl.addEventListener("click", function (e) { e.preventDefault(); openSettings(); });
+      nb.appendChild(sl);
+      nb.appendChild(document.createTextNode(" to copy the link."));
+      lb.appendChild(nb);
     }
-    var baseRow = el("div", "row");
-    var bwrap = el("div", "grow");
-    var bl = el("label", "field", "Public site address (start of the link)");
-    bl.htmlFor = "site-base";
-    var bi = el("input");
-    bi.type = "text"; bi.id = "site-base"; bi.value = siteBase(); bi.placeholder = "https://example.github.io/partner-order-helper/site";
-    bi.addEventListener("change", function () {
-      try { localStorage.setItem("siteBase", bi.value.trim()); } catch (e) { /* ignore */ }
-      renderResult(hit, q);
-    });
-    bwrap.appendChild(bl); bwrap.appendChild(bi); baseRow.appendChild(bwrap);
-    sum.appendChild(baseRow);
+    sum.appendChild(lb);
     r.appendChild(sum);
 
     // orders
     var op = el("div", "panel");
-    op.appendChild(el("h2", null, "Orders (last 7 days and upcoming)"));
+    op.appendChild(el("h2", null, "Orders: changed first, then upcoming, then past"));
     if (!orders.length) op.appendChild(el("p", "muted", "No recent orders."));
     orders.forEach(function (o) {
       var box = el("div", "order-mini");
       var h = el("h3", null, o.order_no + ", " + fmtDate(o.requested_date, "en"));
+      var grp = orderGroup(o);
+      h.appendChild(el("span", "badge grp-" + grp, grp === 0 ? "Changed" : grp === 1 ? "Upcoming" : "Past"));
       if (hit.o && hit.o.order_no === o.order_no) h.appendChild(el("span", "badge limit", "searched"));
       box.appendChild(h);
       box.appendChild(el("p", "muted", o.delivery_or_pickup + " at " + (o.time_chosen || "?") + " (partner's choice)." + (statusText(o) ? " Status: " + statusText(o) + "." : "")));
       if (o.window && o.window.window) {
-        box.appendChild(el("p", null, "Truck window: " + o.window.window.replace("-", " to ") + (o.window.date && o.window.date !== o.requested_date ? " on " + fmtDate(o.window.date, "en") : "") + (o.window.note ? ". Driver note: " + o.window.note : "")));
+        box.appendChild(el("p", null, "Truck window: " + windowText(o) + (o.window.note ? ". Driver note: " + o.window.note : "")));
       } else if (/deliver/i.test(o.delivery_or_pickup)) {
         box.appendChild(el("p", "muted", "No truck window on the delivery sheets yet."));
       }
       if (o.changes && o.changes.length) {
         var ch = el("div", "changed");
         ch.appendChild(el("h3", null, "What changed (" + o.changes.length + ")"));
-        var ul = el("ul");
-        o.changes.forEach(function (c) {
-          var li = el("li");
-          li.appendChild(el("span", "what", itemName("en", c.code, c.desc_raw) + " "));
-          li.appendChild(el("span", "code", c.code + " "));
-          li.appendChild(el("span", "fromto", c.to == null ? "Number of cases changed (not in export) — check Primarius" : c.from == null ? "+" + c.to + " cases" : c.from + " → " + c.to + " cases"));
-          li.appendChild(el("span", "why", tl("en", "result." + c.result_key) + (c.reason_key ? ": " + tl("en", "reason." + c.reason_key) : "")));
-          ul.appendChild(li);
-        });
-        ch.appendChild(ul);
+        ch.appendChild(changeRows(o, false));
         box.appendChild(ch);
       } else {
         box.appendChild(el("p", "muted", "No changes."));
@@ -273,7 +323,7 @@
       var lab = el("label");
       var rb = el("input");
       rb.type = "radio"; rb.name = "draft-lang"; rb.value = l; rb.checked = draftState.lang === l;
-      rb.addEventListener("change", function () { draftState.lang = l; refreshDraft(); });
+      rb.addEventListener("change", function () { draftState.lang = l; setPartnerLang(draftState.partner, l); refreshDraft(); renderTexts(); });
       lab.appendChild(rb);
       lab.appendChild(document.createTextNode(LANG_NAMES[l]));
       lab.lang = l;
@@ -308,7 +358,7 @@
     ta.lang = draftState.lang;
     dw.innerHTML = "";
     var p = draftState.partner;
-    if (p && p.link && !fullLink(p)) dw.appendChild(el("p", "warn", NO_BASE_WARN));
+    if (p && p.link && !fullLink(p)) dw.appendChild(el("p", "note", NO_BASE_NOTE));
     if (missingKeys && missingKeys.length) {
       var w = el("p", "warn", "Some text is in English — check before sending. (Missing " + LANG_NAMES[draftState.lang] + " text: " + missingKeys.join(", ") + ")");
       dw.appendChild(w);
@@ -318,7 +368,7 @@
   $("lookup").addEventListener("submit", function (e) {
     e.preventDefault();
     var q = $("who").value;
-    renderResult(findQuery(q), q.trim());
+    openLookup(q);
   });
 
   /* ---------- comment box review ---------- */
@@ -336,17 +386,27 @@
   Object.keys(kinds).sort().forEach(function (k) {
     var o = el("option", null, k.replace(/_/g, " ") + " (" + kinds[k] + ")"); o.value = k; $("c-kind").appendChild(o);
   });
-  var PAGE = 40, shownMax = PAGE;
+  var PAGE = 40, shownMax = PAGE, pageIdx = [];
+  function suggDate(s) { var h = byOrder[String(s.order_no || "").toUpperCase()]; return h && h.o.requested_date || ""; }
+  var SORTED = S.map(function (s, i) { return i; }).sort(function (a, b) {
+    var da = suggDate(S[a]), db = suggDate(S[b]);
+    if (!da !== !db) return da ? -1 : 1; // unknown dates last
+    if (da !== db) return da < db ? -1 : 1;
+    return a - b;
+  });
 
   function approvedCount() { return Object.keys(approved).filter(function (k) { return approved[k]; }).length; }
   function updateCount(n) {
-    $("c-count").textContent = n + " of " + S.length + " comments shown. " + approvedCount() + " lines ticked for approval.";
+    var a = approvedCount();
+    $("c-count").textContent = n + " of " + S.length + " comments match.";
+    $("c-approved").textContent = a + " line" + (a === 1 ? "" : "s") + " approved";
   }
 
   function filtered() {
     var kind = $("c-kind").value, conf = $("c-conf").value, q = $("c-q").value.trim().toLowerCase();
     var out = [];
-    S.forEach(function (s, i) {
+    SORTED.forEach(function (i) {
+      var s = S[i];
       if (kind && s.kind !== kind) return;
       if (conf && s.confidence !== conf) return;
       if (q && (s.order_no + " " + s.partner_id + " " + s.comment).toLowerCase().indexOf(q) < 0) return;
@@ -361,10 +421,13 @@
     var idx = filtered();
     updateCount(idx.length);
     if (!idx.length) { list.appendChild(el("p", "state", "No comments match these filters.")); return; }
-    idx.slice(0, shownMax).forEach(function (i) {
+    pageIdx = idx.slice(0, shownMax);
+    pageIdx.forEach(function (i) {
       var s = S[i];
       var card = el("article", "sugg");
       var head = el("div", "sugg-head");
+      var sd = suggDate(s);
+      head.appendChild(el("span", "sugg-date", sd ? fmtDate(sd, "en") : "Date unknown"));
       head.appendChild(el("strong", null, s.order_no));
       head.appendChild(el("span", null, s.partner_id));
       head.appendChild(el("span", "kind", s.kind.replace(/_/g, " ")));
@@ -373,7 +436,7 @@
       else head.appendChild(el("span", "muted", "suggested by rules"));
       var look = el("button", "btn secondary", "Open in phone helper");
       look.type = "button";
-      look.addEventListener("click", function () { $("who").value = s.order_no; renderResult(findQuery(s.order_no), s.order_no); location.hash = "#phone"; $("phone-h").scrollIntoView(); });
+      look.addEventListener("click", function () { showTab("phone", true); openLookup(s.order_no); });
       head.appendChild(look);
       card.appendChild(head);
       card.appendChild(el("blockquote", null, s.comment));
@@ -475,6 +538,16 @@
     copyText(out.csv, cCopy);
     $("c-count").textContent = out.n + " approved lines copied. Paste into Excel or an email to the warehouse.";
   });
+  $("c-tickall").addEventListener("click", function () {
+    var n = 0;
+    pageIdx.forEach(function (i) {
+      (S[i].lines || []).forEach(function (l, j) {
+        if (preTick(S[i], l) && !approved[i + ":" + j]) { approved[i + ":" + j] = true; n++; }
+      });
+    });
+    renderComments();
+    $("c-count").textContent = "Ticked " + n + " more high-confidence line" + (n === 1 ? "" : "s") + " on this page.";
+  });
   renderComments();
 
   /* ---------- call reasons ---------- */
@@ -517,7 +590,154 @@
   });
   if (total) rl.insertBefore(el("p", null, answered + " of " + total + " logged calls (" + Math.round(answered / total * 100) + "%) are questions this tool answers directly."), rl.firstChild);
 
-  // deep link: index.html?q=P-035
+  /* ---------- Today's texts (default tab) ---------- */
+  function sentKey(o) { return "sent:" + D.as_of + ":" + o.order_no; }
+  function isSent(o) { return lsGet(sentKey(o)) === "1"; }
+  var QUEUE = [];
+  D.partners.forEach(function (p) {
+    (p.orders || []).forEach(function (o) {
+      if (o.changes && o.changes.length && (o.requested_date || "") >= D.as_of) QUEUE.push({ p: p, o: o });
+    });
+  });
+  QUEUE.sort(function (a, b) {
+    var da = a.o.requested_date, db = b.o.requested_date;
+    if (da !== db) return da < db ? -1 : 1;
+    return a.p.partner_id < b.p.partner_id ? -1 : a.p.partner_id > b.p.partner_id ? 1 : 0;
+  });
+  $("t-hide").checked = lsGet("hideSent") === "1";
+  $("t-hide").addEventListener("change", function () { lsSet("hideSent", $("t-hide").checked ? "1" : null); renderTexts(); });
+
+  function renderProgress() {
+    var n = QUEUE.filter(function (x) { return isSent(x.o); }).length;
+    $("t-progress").textContent = QUEUE.length ? n + " of " + QUEUE.length + " sent" : "No texts to send";
+    $("t-bar").max = Math.max(QUEUE.length, 1);
+    $("t-bar").value = n;
+  }
+  function renderTexts() {
+    var list = $("t-list");
+    var hide = $("t-hide").checked;
+    list.innerHTML = "";
+    renderProgress();
+    $("t-nobase").hidden = !!siteBase();
+    if (!QUEUE.length) { list.appendChild(el("p", "state", "No orders with changes for today or later.")); return; }
+    var shown = 0, lastDate = null;
+    QUEUE.forEach(function (x) {
+      var p = x.p, o = x.o, sent = isSent(o);
+      if (hide && sent) return;
+      shown++;
+      if (o.requested_date !== lastDate) {
+        lastDate = o.requested_date;
+        list.appendChild(el("h2", "q-date", "Delivery " + fmtDate(o.requested_date, "en")));
+      }
+      var card = el("article", "qcard" + (sent ? " is-sent" : ""));
+      var head = el("div", "q-head");
+      var h = el("h3", null, p.partner_id + " ");
+      h.appendChild(el("span", "q-who", p.type + ", " + p.town));
+      head.appendChild(h);
+      head.appendChild(el("span", "badge " + (sent ? "st-sent" : "st-todo"), sent ? "\u2713 Sent" : "To send"));
+      card.appendChild(head);
+      var facts = el("p", "q-facts");
+      facts.appendChild(el("span", null, o.order_no + " \u00b7 " + (o.delivery_or_pickup || "") + " " + fmtDate(o.requested_date, "en")));
+      var wt = windowText(o);
+      if (/pick/i.test(o.delivery_or_pickup || "") && !wt) facts.appendChild(el("span", "muted", " \u00b7 Partner picks up (no truck)"));
+      else facts.appendChild(el("span", wt ? null : "muted", " \u00b7 Truck window: " + (wt || "not set")));
+      card.appendChild(facts);
+      card.appendChild(el("p", "q-count", o.changes.length + " change" + (o.changes.length === 1 ? "" : "s")));
+      card.appendChild(changeRows(o, true));
+
+      var act = el("div", "q-actions");
+      var fs = el("fieldset", "langpick small");
+      fs.appendChild(el("legend", "vh", "Text language for " + p.partner_id));
+      var cur = partnerLang(p);
+      ["en", "es", "vi"].forEach(function (l) {
+        var lab = el("label");
+        var rb = el("input");
+        rb.type = "radio"; rb.name = "lang-" + o.order_no; rb.value = l; rb.checked = cur === l;
+        rb.addEventListener("change", function () { setPartnerLang(p, l); });
+        lab.appendChild(rb);
+        lab.appendChild(document.createTextNode(l.toUpperCase()));
+        lab.title = LANG_NAMES[l];
+        fs.appendChild(lab);
+      });
+      act.appendChild(fs);
+      var cpy = el("button", "btn", "Copy text");
+      cpy.type = "button";
+      cpy.setAttribute("aria-label", "Copy text for " + p.partner_id + ", order " + o.order_no);
+      cpy.addEventListener("click", function () {
+        var lang = partnerLang(p);
+        var txt = buildDraftFor(p, o.order_no, lang);
+        copyText(txt, cpy);
+      });
+      act.appendChild(cpy);
+      var sl = el("label", "toggle sent-toggle");
+      var sc = el("input");
+      sc.type = "checkbox"; sc.checked = sent;
+      sc.addEventListener("change", function () {
+        lsSet(sentKey(o), sc.checked ? "1" : null);
+        if (hide && sc.checked) { renderTexts(); return; }
+        card.classList.toggle("is-sent", sc.checked);
+        var b = head.querySelector(".badge");
+        b.className = "badge " + (sc.checked ? "st-sent" : "st-todo");
+        b.textContent = sc.checked ? "\u2713 Sent" : "To send";
+        renderProgress();
+      });
+      sl.appendChild(sc);
+      sl.appendChild(document.createTextNode(" Sent"));
+      act.appendChild(sl);
+      var open = el("button", "btn secondary", "Open in phone line");
+      open.type = "button";
+      open.addEventListener("click", function () { showTab("phone", true); openLookup(o.order_no); });
+      act.appendChild(open);
+      card.appendChild(act);
+      list.appendChild(card);
+    });
+    if (!shown) list.appendChild(el("p", "state", "All texts are sent. Untick \"Hide sent\" to see them."));
+  }
+
+  /* ---------- Settings (public site address) ---------- */
+  var sb = $("site-base");
+  sb.value = siteBase();
+  sb.addEventListener("change", function () {
+    lsSet("siteBase", sb.value.trim() || null);
+    renderTexts();
+    if (draftState.partner) renderResult({ p: draftState.partner, o: null }, $("who").value);
+  });
+  function openSettings() { $("settings").open = true; sb.focus(); }
+  $("t-open-settings").addEventListener("click", function (e) { e.preventDefault(); openSettings(); });
+
+  /* ---------- tabs (buttons + #texts #phone #comments #calls) ---------- */
+  var TABS = ["texts", "phone", "comments", "calls"];
+  var HASH_ALIAS = { reasons: "calls" };
+  function showTab(name, setHash) {
+    if (TABS.indexOf(name) < 0) name = "texts";
+    TABS.forEach(function (t) {
+      var b = $("tab-" + t), on = t === name;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      $("panel-" + t).hidden = !on;
+    });
+    if (setHash && location.hash !== "#" + name) {
+      try { history.replaceState(null, "", "#" + name); } catch (e) { /* sandboxed: ignore */ }
+    }
+  }
+  TABS.forEach(function (t, i) {
+    var b = $("tab-" + t);
+    b.addEventListener("click", function () { showTab(t, true); });
+    b.addEventListener("keydown", function (e) {
+      var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : null;
+      if (j == null) return;
+      e.preventDefault();
+      j = (j + TABS.length) % TABS.length;
+      showTab(TABS[j], true);
+      $("tab-" + TABS[j]).focus();
+    });
+  });
+  function tabFromHash() { var h = location.hash.replace(/^#/, ""); return HASH_ALIAS[h] || h; }
+  window.addEventListener("hashchange", function () { var h = tabFromHash(); if (TABS.indexOf(h) >= 0) showTab(h); });
+
+  renderTexts();
+  // deep link: index.html?q=P-035 opens the phone line
   var q0 = new URLSearchParams(location.search).get("q");
-  if (q0) { $("who").value = q0; renderResult(findQuery(q0), q0); }
+  if (q0) { showTab("phone", true); openLookup(q0); }
+  else showTab(TABS.indexOf(tabFromHash()) >= 0 ? tabFromHash() : "texts");
 })();

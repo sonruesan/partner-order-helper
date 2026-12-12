@@ -6,7 +6,7 @@
   var EMOJI = { produce: "🥕", dairy: "🥛", protein: "🍗", bakery: "🍞", deli: "🥪", frozen: "🧊", dry: "🥫", drinks: "🧃", nonfood: "🧻", unsorted: "📦" };
   var STORAGE = ["dry", "cold", "frozen"];
   var data = null, err = false;
-  var state = { q: "", cat: "all", stor: "all" };
+  var state = { q: "", cat: "all", stor: "all", free: false, low: false };
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -18,8 +18,8 @@
     return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
   }
 
-  function chip(label, pressed, onClick, emoji) {
-    var b = el("button", "chip");
+  function chip(label, pressed, onClick, emoji, cls) {
+    var b = el("button", "chip" + (cls ? " " + cls : ""));
     b.type = "button";
     b.setAttribute("aria-pressed", String(pressed));
     if (emoji) { var s = el("span", null, emoji + " "); s.setAttribute("aria-hidden", "true"); b.appendChild(s); }
@@ -29,8 +29,11 @@
   }
 
   function renderFilters() {
-    var cats = document.getElementById("cats"), stor = document.getElementById("stor");
-    cats.innerHTML = ""; stor.innerHTML = "";
+    var cats = document.getElementById("cats"), stor = document.getElementById("stor"), quick = document.getElementById("quick");
+    var keepScroll = cats.scrollLeft;
+    cats.innerHTML = ""; stor.innerHTML = ""; quick.innerHTML = "";
+    quick.appendChild(chip(T("ui.only_free"), state.free, function () { state.free = !state.free; render(); }, null, "quick"));
+    quick.appendChild(chip(T("ui.only_low"), state.low, function () { state.low = !state.low; render(); }, null, "quick"));
     var present = {};
     data.items.forEach(function (i) { present[i.cat_key] = true; });
     cats.appendChild(chip(T("ui.all"), state.cat === "all", function () { state.cat = "all"; render(); }));
@@ -41,7 +44,10 @@
     STORAGE.forEach(function (s) {
       stor.appendChild(chip(T("storage." + s), state.stor === s, function () { state.stor = s; render(); }));
     });
+    cats.scrollLeft = keepScroll;
   }
+
+  function isFree(i) { return !!(i.no_cost || !i.price_per_case); }
 
   function itemCard(i) {
     var li = el("li", "item");
@@ -51,21 +57,21 @@
     code.setAttribute("aria-label", T("ui.item_code", { code: i.code }));
     name.appendChild(code);
     head.appendChild(name);
-    var free = i.no_cost || !i.price_per_case;
-    head.appendChild(el("span", "price" + (free ? " free" : ""), free ? T("ui.free") : T("ui.price_per_case", { price: I18N.fmtMoney(i.price_per_case) })));
+    // Second line on phones (same line as the name on wide screens): price, cases left, storage.
+    var sub = el("div", "item-sub");
+    var free = isFree(i);
+    sub.appendChild(el("span", "price" + (free ? " free" : ""), free ? T("ui.free") : T("ui.price_per_case", { price: I18N.fmtMoney(i.price_per_case) })));
+    sub.appendChild(el("span", "left" + (i.low_stock ? " low" : ""), T("ui.cases_left", { n: i.cases_available })));
+    if (i.storage_key) sub.appendChild(el("span", "badge " + i.storage_key, T("storage." + i.storage_key)));
+    head.appendChild(sub);
     li.appendChild(head);
 
-    var facts = el("p", "facts");
-    if (i.packing) facts.appendChild(el("span", null, I18N.packing(i.packing)));
-    var avail = el("strong", null, T("ui.cases_left", { n: i.cases_available }));
-    facts.appendChild(avail);
-    li.appendChild(facts);
+    if (i.packing) li.appendChild(el("p", "facts", I18N.packing(i.packing)));
 
     var badges = el("div", "badges");
-    if (i.storage_key) badges.appendChild(el("span", "badge " + i.storage_key, T("storage." + i.storage_key)));
     if (i.low_stock) badges.appendChild(el("span", "badge low", T("ui.low_stock")));
     if (i.limit != null) badges.appendChild(el("span", "badge limit", T("ui.limit", { n: i.limit })));
-    li.appendChild(badges);
+    if (badges.childNodes.length) li.appendChild(badges);
     return li;
   }
 
@@ -95,6 +101,8 @@
     var shown = data.items.filter(function (i) {
       if (state.cat !== "all" && i.cat_key !== state.cat) return false;
       if (state.stor !== "all" && i.storage_key !== state.stor) return false;
+      if (state.free && !isFree(i)) return false;
+      if (state.low && !i.low_stock) return false;
       if (!q) return true;
       var hay = norm([I18N.itemName(i.code, i.desc_raw), i.desc_raw, i.code, T("cat." + i.cat_key)].join(" "));
       return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
@@ -107,7 +115,7 @@
       empty.appendChild(el("p", null, T("ui.no_results")));
       var clr = el("button", "btn secondary", T("ui.clear"));
       clr.type = "button";
-      clr.addEventListener("click", function () { state = { q: "", cat: "all", stor: "all" }; document.getElementById("q").value = ""; render(); });
+      clr.addEventListener("click", function () { state = { q: "", cat: "all", stor: "all", free: false, low: false }; document.getElementById("q").value = ""; render(); });
       empty.appendChild(clr);
       list.appendChild(empty);
       return;
@@ -142,12 +150,21 @@
     timer = setTimeout(function () { state.q = v; render(); }, 120);
   });
 
-  I18N.onChange(render);
+  var cfg = {};
+  function renderAll() { render(); I18N.renderCall(document.getElementById("call"), cfg); }
+  I18N.onChange(renderAll);
+  // "My orders" link only if this browser opened an order page before.
+  var tok = I18N.rememberedToken();
+  if (tok) {
+    document.getElementById("nav-orders").href = "order.html?k=" + tok;
+    document.getElementById("nav").hidden = false;
+  }
   var url = "data/food.json";
   Promise.all([
     I18N.init(),
     fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) { if (!d || !Array.isArray(d.items)) throw new Error("bad food.json"); data = d; })
-      .catch(function () { err = true; })
-  ]).then(render);
+      .catch(function () { err = true; }),
+    I18N.config().then(function (x) { cfg = x; })
+  ]).then(renderAll);
 })();

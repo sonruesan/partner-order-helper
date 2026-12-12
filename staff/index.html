@@ -13,21 +13,44 @@
 <header class="top">
   <div class="wrap wide">
     <span class="brand">Partner Order Helper &middot; staff (local only)</span>
-    <nav class="tabs" aria-label="Sections">
-      <a href="#phone">Phone line</a>
-      <a href="#comments">Comment box</a>
-      <a href="#reasons">Call reasons</a>
-    </nav>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-texts" aria-controls="panel-texts" aria-selected="true" data-tab="texts">Today's texts</button>
+      <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1" data-tab="phone">Phone line</button>
+      <button type="button" role="tab" id="tab-comments" aria-controls="panel-comments" aria-selected="false" tabindex="-1" data-tab="comments">Comment box</button>
+      <button type="button" role="tab" id="tab-calls" aria-controls="panel-calls" aria-selected="false" tabindex="-1" data-tab="calls">Call reasons</button>
+    </div>
   </div>
 </header>
 <main id="main" class="wrap wide" tabindex="-1">
-  <p class="sub" id="asof"></p>
+  <div class="topline">
+    <p class="sub" id="asof"></p>
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+      <label class="field" for="site-base">Public site address (start of partner links)</label>
+      <input type="text" id="site-base" placeholder="https://example.github.io/partner-order-helper/site">
+      <p class="muted small-note">Saved on this computer. Texts and "Copy link" include the partner's private link only when this is set.</p>
+    </details>
+  </div>
   <div id="nodata" class="state" hidden role="alert">
     <h2>No data loaded</h2>
     <p>Run <code>python build.py</code> in the project folder, then reload this page. It reads <code>staff/data.js</code>.</p>
   </div>
 
-  <section id="phone" aria-labelledby="phone-h">
+  <section id="panel-texts" role="tabpanel" aria-labelledby="tab-texts" tabindex="-1">
+    <h1>Today's texts</h1>
+    <p class="sub">Orders with changes, delivery today or later. Text each partner before the truck arrives, then tick "Sent".</p>
+    <div class="queue-bar">
+      <div class="progress-wrap">
+        <p id="t-progress" class="progress-text" role="status" aria-live="polite"></p>
+        <progress id="t-bar" max="1" value="0" aria-labelledby="t-progress"></progress>
+      </div>
+      <label class="toggle"><input type="checkbox" id="t-hide"> Hide sent</label>
+    </div>
+    <p id="t-nobase" class="note" hidden>No site address set, so texts go out without the partner's link. Add it under <a href="#settings" id="t-open-settings">Settings</a>.</p>
+    <div id="t-list"></div>
+  </section>
+
+  <section id="panel-phone" role="tabpanel" aria-labelledby="tab-phone" tabindex="-1" hidden>
     <h1 id="phone-h">Phone line helper</h1>
     <p class="sub">Type a partner ID (P-035 or 35) or an order number (SO900143).</p>
     <form id="lookup" class="row" autocomplete="off">
@@ -41,9 +64,9 @@
     <div id="result" aria-live="polite"></div>
   </section>
 
-  <section id="comments" aria-labelledby="comments-h">
+  <section id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" tabindex="-1" hidden>
     <h1 id="comments-h">Comment box review</h1>
-    <p class="sub">Suggested order lines read from partners' comment boxes. Nothing is added to Primarius. Tick the lines you approve, then download the CSV and enter them yourself. Low-confidence lines start unticked.</p>
+    <p class="sub">Suggested order lines read from partners' comment boxes, soonest delivery first. Nothing is added to Primarius. Tick the lines you approve, then copy or download the CSV and enter them yourself. Low-confidence lines start unticked.</p>
     <div class="row filters">
       <div>
         <label class="field" for="c-kind">Kind</label>
@@ -60,15 +83,19 @@
     </div>
     <div class="row sticky-bar">
       <p id="c-count" class="count" role="status" aria-live="polite"></p>
-      <button class="btn" type="button" id="c-download">Download approved lines (CSV)</button>
-      <button class="btn" type="button" id="c-copy">Copy CSV</button>
+      <div class="bar-actions">
+        <button class="btn secondary" type="button" id="c-tickall">Tick all high-confidence on this page</button>
+        <strong id="c-approved" class="approved-count" aria-live="polite"></strong>
+        <button class="btn" type="button" id="c-copy">Copy CSV</button>
+        <button class="btn secondary" type="button" id="c-download">Download CSV</button>
+      </div>
     </div>
     <div id="c-list"></div>
   </section>
 
-  <section id="reasons" aria-labelledby="reasons-h">
+  <section id="panel-calls" role="tabpanel" aria-labelledby="tab-calls" tabindex="-1" hidden>
     <h1 id="reasons-h">Top call reasons</h1>
-    <p class="sub">From the partner call log (illustrative). Green bars are calls this tool can answer.</p>
+    <p class="sub">From the partner call log (illustrative). Solid bars are calls this tool answers; striped bars are partly answered.</p>
     <div id="r-list"></div>
   </section>
 </main>

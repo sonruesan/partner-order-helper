@@ -11,6 +11,7 @@
 <header class="top">
   <div class="wrap">
     <span class="brand" data-i18n="ui.app_name">Partner Order Helper</span>
+    <nav class="nav" id="nav" hidden><a id="nav-orders" href="order.html" data-i18n="ui.orders_title">My orders</a></nav>
     <div id="lang"></div>
   </div>
 </header>
@@ -19,20 +20,24 @@
   <p class="sub" id="asof"></p>
   <p data-i18n="ui.food_intro"></p>
 
-  <form class="no-print" role="search" onsubmit="return false">
-    <label class="field" for="q" data-i18n="ui.search">Search food</label>
-    <input type="search" id="q" autocomplete="off" data-i18n-placeholder="ui.search_hint">
-  </form>
+  <div class="filters no-print">
+    <form role="search" onsubmit="return false">
+      <label class="field" for="q" data-i18n="ui.search">Search food</label>
+      <input type="search" id="q" autocomplete="off" data-i18n-placeholder="ui.search_hint">
+    </form>
+    <p class="sr-only" id="quick-label" data-i18n="ui.quick_filters">Show only</p>
+    <p class="field-label" id="cat-label" data-i18n="ui.category_filter">Type of food</p>
+    <div class="chips scroll" id="cats" role="group" aria-labelledby="cat-label"></div>
+  </div>
   <div class="no-print">
-    <p class="field" id="cat-label" style="font-weight:600;margin:.9rem 0 0" data-i18n="ui.category_filter">Type of food</p>
-    <div class="chips" id="cats" role="group" aria-labelledby="cat-label"></div>
-    <p class="field" id="st-label" style="font-weight:600;margin:.5rem 0 0" data-i18n="ui.storage_filter">How it is stored</p>
+    <div class="chips" id="quick" role="group" aria-labelledby="quick-label"></div>
+    <p class="field-label" id="st-label" data-i18n="ui.storage_filter">How it is stored</p>
     <div class="chips" id="stor" role="group" aria-labelledby="st-label"></div>
   </div>
   <p class="count" id="count" role="status" aria-live="polite"></p>
   <div id="list"><p class="loading" data-i18n="ui.loading">Loading…</p></div>
 </main>
-<footer class="wrap"><p data-i18n="ui.call_us"></p></footer>
+<footer class="wrap"><div id="call" class="call-box"><p data-i18n="ui.call_us"></p></div></footer>
 <script src="assets/i18n.js"></script>
 <script src="assets/food.js"></script>
 </body>

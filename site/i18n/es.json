@@ -160,5 +160,22 @@
  "getsfood.pickup_at_mcfb_dock": "Recoge en el muelle del banco de alimentos",
  "msg.window_day": "El {day}, su chofer planea llegar entre {start} y {end}.",
  "ui.cases_changed_unknown": "Cambió el número de cajas — pregúntenos",
- "ui.step_done": "(listo)"
+ "ui.step_done": "(listo)",
+ "ui.next_order": "Su próximo pedido",
+ "ui.time_not_set": "Hora todavía sin fijar",
+ "ui.n_changed": "{n} productos cambiaron",
+ "ui.changed_orders": "Pedidos con cambios",
+ "ui.other_upcoming": "Otros pedidos próximos",
+ "ui.past_orders": "Pedidos anteriores",
+ "ui.no_changes_yet": "sin cambios por ahora",
+ "ui.step_of": "Paso {n} de {total}: {label}",
+ "ui.nav_food": "Lista de alimentos",
+ "ui.call_button": "Llame a la línea de agencias",
+ "ui.only_free": "Gratis",
+ "ui.only_low": "Casi se acaba",
+ "ui.quick_filters": "Mostrar solo",
+ "ui.tag_removed": "Quitado",
+ "ui.tag_less": "Menos",
+ "ui.tag_added": "Agregado",
+ "ui.tag_check": "Por confirmar"
 }

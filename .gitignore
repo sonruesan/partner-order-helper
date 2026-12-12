@@ -12,3 +12,5 @@ __pycache__/
 *.pyc
 # REAL Primarius exports go here and must never be committed (data/ holds only the invented sample)
 exports/
+artifact_out*/
+artifact_out*

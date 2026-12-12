@@ -160,5 +160,22 @@
  "getsfood.pickup_at_mcfb_dock": "Pickup at the food bank dock",
  "msg.window_day": "On {day}, your driver plans to arrive between {start} and {end}.",
  "ui.cases_changed_unknown": "Number of cases changed — ask us",
- "ui.step_done": "(done)"
+ "ui.step_done": "(done)",
+ "ui.next_order": "Your next order",
+ "ui.time_not_set": "Time not set yet",
+ "ui.n_changed": "{n} items changed",
+ "ui.changed_orders": "Changed orders",
+ "ui.other_upcoming": "Other upcoming orders",
+ "ui.past_orders": "Past orders",
+ "ui.no_changes_yet": "no changes yet",
+ "ui.step_of": "Step {n} of {total}: {label}",
+ "ui.nav_food": "Food list",
+ "ui.call_button": "Call the partner line",
+ "ui.only_free": "Free",
+ "ui.only_low": "Almost gone",
+ "ui.quick_filters": "Show only",
+ "ui.tag_removed": "Removed",
+ "ui.tag_less": "Fewer",
+ "ui.tag_added": "Added",
+ "ui.tag_check": "To confirm"
 }
